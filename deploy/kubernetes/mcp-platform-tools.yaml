@@ -1,0 +1,109 @@
+# The server in its own namespace, reading only what its tools need: get on Deployments
+# and Rollouts in each allowlisted namespace (one RoleBinding per namespace), nothing
+# cluster-wide, no list or watch, no Secrets.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-platform-tools
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-platform-tools
+  namespace: mcp-platform-tools
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-platform-tools-reader
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["rollouts"]
+    verbs: ["get"]
+---
+# Bound per namespace, so the ClusterRole grants nothing outside the allowlist.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-platform-tools-reader
+  namespace: llm-gateway
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-platform-tools-reader
+subjects:
+  - kind: ServiceAccount
+    name: mcp-platform-tools
+    namespace: mcp-platform-tools
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-platform-tools
+  namespace: mcp-platform-tools
+data:
+  config.json: |
+    {
+      "resource": "https://mcp.platform.example.com/mcp",
+      "auth": {"issuer": "https://login.example.com/", "jwksUrl": "https://login.example.com/.well-known/jwks.json"},
+      "allowedOrigins": [],
+      "allow": {"namespaces": ["llm-gateway"], "services": ["llm-gateway"], "teams": ["payments", "research"]},
+      "prometheus": {"url": "http://kube-prometheus-stack-prometheus.monitoring.svc:9090"},
+      "kubernetes": {"apiServer": "https://kubernetes.default.svc", "tokenFile": "/var/run/secrets/kubernetes.io/serviceaccount/token"}
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-platform-tools
+  namespace: mcp-platform-tools
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: mcp-platform-tools}
+  template:
+    metadata:
+      labels: {app: mcp-platform-tools}
+    spec:
+      serviceAccountName: mcp-platform-tools
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: ghcr.io/muhfawad1/mcp-platform-tools:0.1.0
+          env:
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/mcp, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: mcp-platform-tools}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-platform-tools
+  namespace: mcp-platform-tools
+spec:
+  selector: {app: mcp-platform-tools}
+  ports:
+    - {name: http, port: 80, targetPort: http}
