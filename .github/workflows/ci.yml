@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MuhFawad1/monitoring-observability-stack
-          ref: 75b8ccf # SLO rules and the llm-gateway demo stack
+          ref: 75b8ccf914d534f190e62ca960a693fe2e3e9871 # SLO rules and the llm-gateway demo stack
           path: slo-stack
       - name: llm-gateway under traffic, Prometheus with the generated SLO rules
         run: docker compose -f slo-stack/stack/docker-compose.yml up -d gateway traffic prometheus

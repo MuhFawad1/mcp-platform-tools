@@ -11,6 +11,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # typescript-eslint's peer range does not include TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]

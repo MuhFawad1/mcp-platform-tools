@@ -73,6 +73,8 @@ spec:
       serviceAccountName: mcp-platform-tools
       securityContext:
         runAsNonRoot: true
+        runAsUser: 65532  # the distroless nonroot user
+        runAsGroup: 65532
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: server
@@ -87,7 +89,7 @@ spec:
             httpGet: {path: /healthz, port: http}
           resources:
             requests: {cpu: 50m, memory: 96Mi}
-            limits: {memory: 192Mi}
+            limits: {cpu: 500m, memory: 192Mi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
