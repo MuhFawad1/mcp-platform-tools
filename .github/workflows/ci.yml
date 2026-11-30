@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, types, tests with coverage, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run coverage
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: End to end against Prometheus, llm-gateway and Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: MuhFawad1/monitoring-observability-stack
+          ref: 75b8ccf # SLO rules and the llm-gateway demo stack
+          path: slo-stack
+      - name: llm-gateway under traffic, Prometheus with the generated SLO rules
+        run: docker compose -f slo-stack/stack/docker-compose.yml up -d gateway traffic prometheus
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: mcp
+      - name: A Deployment to inspect, and API access through kubectl proxy
+        run: |
+          kubectl create namespace llm-gateway
+          kubectl -n llm-gateway create deployment llm-gateway --image=registry.k8s.io/pause:3.10 --replicas=2
+          kubectl -n llm-gateway rollout status deployment/llm-gateway --timeout=120s
+          nohup kubectl proxy --port 8001 > "${RUNNER_TEMP}/proxy.log" 2>&1 &
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: mcp-platform-tools:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the image on the host network, where Prometheus, the proxy and the JWKS listen
+        run: |
+          docker run -d --name mcp --network host -v "$PWD/test/e2e/config.json:/etc/mcp/config.json:ro" mcp-platform-tools:ci
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8090/healthz && break; sleep 1; done
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Wait for the SLO rules and cost series
+        run: sleep 45
+      - run: npm run e2e
+      - name: Every call was audited
+        run: |
+          docker logs mcp | grep '"type":"audit"' | tee "${RUNNER_TEMP}/audit.jsonl"
+          test "$(grep -c '"outcome":"denied"' "${RUNNER_TEMP}/audit.jsonl")" -ge 1
+      - if: failure()
+        run: docker logs mcp; docker compose -f slo-stack/stack/docker-compose.yml logs --tail 50
+
+  image:
+    name: Image has no fixable HIGH/CRITICAL vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: mcp-platform-tools:ci
+          cache-from: type=gha
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: mcp-platform-tools:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          hide-progress: true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: deploy
+          exit-code: "1"
+          hide-progress: true
