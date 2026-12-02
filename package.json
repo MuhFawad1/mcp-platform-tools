@@ -1,20 +1,48 @@
 {
-  "name": "mcp-platform-tools",
-  "version": "0.1.0",
+  "name": "@muhfawad1/mcp-platform-tools",
+  "version": "0.2.0",
   "description": "Governed, read-only MCP server for platform status: Kubernetes deployments and canaries, SLO error budgets, LLM spend per team",
+  "mcpName": "io.github.MuhFawad1/mcp-platform-tools",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "kubernetes",
+    "argo-rollouts",
+    "prometheus",
+    "slo",
+    "oauth"
+  ],
+  "homepage": "https://github.com/MuhFawad1/mcp-platform-tools#readme",
+  "bugs": "https://github.com/MuhFawad1/mcp-platform-tools/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MuhFawad1/mcp-platform-tools.git"
+  },
   "main": "dist/main.js",
+  "bin": {
+    "mcp-platform-tools": "dist/main.js"
+  },
+  "files": [
+    "dist/**/*.js"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "start": "node dist/main.js",
-    "e2e": "vitest run -c vitest.e2e.config.ts"
+    "e2e": "vitest run -c vitest.e2e.config.ts",
+    "test:package": "vitest run -c vitest.package.config.ts"
   },
   "author": "Muhammad Fawad",
   "license": "MIT",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "jose": "^6.2.18",
