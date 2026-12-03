@@ -28,6 +28,17 @@ jobs:
       - run: npm run coverage
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      - name: The npm package installs with npx and answers tools/list
+        run: npm run test:package
+
+  registry:
+    name: server.json is valid and matches package.json
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./scripts/check-metadata.sh
+      - uses: ./.github/actions/mcp-publisher
+      - run: mcp-publisher validate server.json
 
   e2e:
     name: End to end against Prometheus, llm-gateway and Kubernetes

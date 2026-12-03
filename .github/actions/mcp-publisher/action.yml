@@ -1,0 +1,30 @@
+name: mcp-publisher
+description: Put a pinned mcp-publisher release on the PATH, after verifying its Sigstore signature.
+
+inputs:
+  version:
+    description: The mcp-publisher release tag. Change it on purpose; never use releases/latest.
+    default: v1.8.21
+
+runs:
+  using: composite
+  steps:
+    - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+    - name: Download and verify mcp-publisher
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        archive="mcp-publisher_linux_amd64.tar.gz"
+        base="https://github.com/modelcontextprotocol/registry/releases/download/${VERSION}"
+        cd "${RUNNER_TEMP}"
+        curl -fsSL -o "${archive}" "${base}/${archive}"
+        curl -fsSL -o "${archive}.sigstore.json" "${base}/${archive}.sigstore.json"
+        cosign verify-blob --bundle "${archive}.sigstore.json" \
+          --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${VERSION}" \
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+          "${archive}"
+        mkdir -p mcp-publisher-bin
+        tar xzf "${archive}" -C mcp-publisher-bin mcp-publisher
+        echo "${RUNNER_TEMP}/mcp-publisher-bin" >> "${GITHUB_PATH}"

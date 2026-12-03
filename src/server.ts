@@ -3,10 +3,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
+import { version } from "./cli.js";
 import { governed, type Governance } from "./governance.js";
 import { tools, type Deps } from "./tools/index.js";
 
-export const VERSION = "0.1.0";
+// Read once from package.json, so the version clients see is the one that was released.
+export const VERSION = version();
 
 // The SDK validates arguments against each tool's own zod shape before calling run, so
 // the registry can hold every tool under one function type.
