@@ -102,9 +102,10 @@ The server is listed in the [MCP Registry](https://registry.modelcontextprotocol
 `io.github.MuhFawad1/mcp-platform-tools`. Point an MCP client that speaks Streamable HTTP
 at `http://localhost:8080/mcp`, with an access token from your authorization server.
 
-npm versions are published from GitHub Actions with trusted publishing: no npm token is
-stored anywhere, and each version has a provenance statement that ties it to the commit
-and workflow that built it.
+From 0.2.0 on, npm versions are published from GitHub Actions with trusted publishing: no
+npm token is stored, and each version has a provenance statement that ties it to the commit
+and workflow that built it. The one exception is the release candidate `0.2.0-rc.0`. It was
+published by hand, because npm can only trust a workflow for a package that already exists.
 
 From source:
 
