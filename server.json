@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.MuhFawad1/mcp-platform-tools",
+  "title": "Platform status tools",
+  "description": "Read-only platform status for AI agents: deployments, canaries, SLO error budgets, LLM spend",
+  "version": "0.2.0",
+  "websiteUrl": "https://github.com/MuhFawad1/mcp-platform-tools#readme",
+  "repository": {
+    "url": "https://github.com/MuhFawad1/mcp-platform-tools",
+    "source": "github",
+    "id": "1477197370"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@muhfawad1/mcp-platform-tools",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:8080/mcp"
+      },
+      "environmentVariables": [
+        {
+          "name": "MCP_CONFIG",
+          "description": "Path to the JSON config: the server's own URL (the token audience), the OAuth issuer and JWKS URL, allowlists, and the Prometheus and Kubernetes API URLs. The listen port is set there too (default 8080).",
+          "format": "filepath",
+          "isRequired": true
+        }
+      ]
+    }
+  ]
+}

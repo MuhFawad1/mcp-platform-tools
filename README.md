@@ -90,17 +90,41 @@ Building the tests caught a real bug. llm-gateway labels token directions
 `prompt`/`completion`, not `input`/`output`
 ([ADR 0005](docs/adr/0005-tested-against-real-systems.md)).
 
-## Run it
+## Install and run
+
+From npm, with Node.js 24 or later:
+
+```bash
+MCP_CONFIG=./config.json npx -y @muhfawad1/mcp-platform-tools
+```
+
+The server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/) as
+`io.github.MuhFawad1/mcp-platform-tools`. Point an MCP client that speaks Streamable HTTP
+at `http://localhost:8080/mcp`, with an access token from your authorization server.
+
+From 0.2.0 on, npm versions are published from GitHub Actions with trusted publishing: no
+npm token is stored, and each version has a provenance statement that ties it to the commit
+and workflow that built it. The one exception is the release candidate `0.2.0-rc.0`. It was
+published by hand, because npm can only trust a workflow for a package that already exists.
+
+From source:
 
 ```bash
 npm ci
-npm test               # 28 unit tests
+npm test               # 34 unit tests
 npm run coverage       # coverage gate: 85% lines, 75% branches
+npm run test:package   # pack, install with npx, list the tools
 npm run build && MCP_CONFIG=config.json npm start
 ```
 
-Configuration is one JSON file, validated at start-up by
-[src/config.ts](src/config.ts):
+## Configuration
+
+One JSON file, read from `MCP_CONFIG` (default `./config.json`) and validated at start-up
+by [src/config.ts](src/config.ts). If the file is missing or invalid, the server stops
+with a message that names the problem.
+
+`resource` is the URL clients use to reach the server, and the audience their tokens must
+carry. `listen` defaults to `0.0.0.0:8080`.
 
 ```json
 {
@@ -122,9 +146,15 @@ signature policy.
 
 | Job | Checks |
 |---|---|
-| Test | ESLint (strict, type-checked), `tsc` strict, 28 tests with the coverage gate, build, `npm audit` |
+| Test | ESLint (strict, type-checked), `tsc` strict, 34 tests with the coverage gate, build, `npm audit`, then the packed npm package installed with `npx` into an empty cache: it starts, refuses a request without a token, and lists the four read-only tools for a valid one |
 | End to end | the container image against llm-gateway, Prometheus with the SLO rules, and a kind cluster; every call audited, a denial included |
 | Image | Trivy finds no fixable HIGH or CRITICAL vulnerabilities in the image, and no misconfigurations in the Kubernetes manifests |
+| Registry | `server.json` agrees with `package.json` on name and version, and passes `mcp-publisher validate` |
+
+A version tag runs the release: it builds and signs the image, tests and publishes the npm
+package, installs that version back from npm and lists its tools, publishes `server.json`
+to the MCP Registry, and creates the GitHub release. The tag must match the version in
+`package.json` and `server.json`.
 
 ## Design decisions
 
@@ -146,8 +176,11 @@ src/
   backends/         Prometheus and Kubernetes clients
   server.ts         MCP server with read-only tool annotations
   http.ts           protected-resource metadata, health, /mcp with bearer auth
-test/               unit tests; e2e/ against real systems
+  cli.ts            --help, --version, readable config errors
+test/               unit tests; e2e/ against real systems; package/ the npm package via npx
 deploy/kubernetes/  namespace, RBAC per namespace, config, Deployment, Service
+server.json         the MCP Registry entry
+scripts/            the name and version check used by CI and the release
 ```
 
 ## Roadmap
