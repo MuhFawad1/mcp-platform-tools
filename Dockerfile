@@ -8,7 +8,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # Distroless, non-root, no shell: the image runs node and nothing else.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 LABEL org.opencontainers.image.source="https://github.com/MuhFawad1/mcp-platform-tools" \
       org.opencontainers.image.description="Governed, read-only MCP server for platform status" \
       org.opencontainers.image.licenses="MIT"
